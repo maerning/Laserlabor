@@ -398,7 +398,7 @@ function simBillard(){
 function simEis(){
  const RD=[{st:[30,95],d:[290,95],o:[[175,95],[175,70],[175,120]]},{st:[30,60],d:[300,130],o:[[180,95],[150,80]]}];
  const Y0=28,Y1=162,XB=322,walls=[{a:[0,Y0],b:[XB,Y0],k:"m"},{a:[XB,Y0],b:[XB,Y1],k:"m"},{a:[XB,Y1],b:[0,Y1],k:"m"}];
- let rd=isDone(simKey.eis)?1:(state.eisRd||0),busy=false,miss=0,trail=null,stock=null,okFlag=false;const sa=$("#eisA"),ss=$("#eisS");
+ let rd=isDone(simKey.eis)?1:(state.eisRd||0),busy=false,miss=0,trail=null,stock=null,okFlag=false,bump=null;const sa=$("#eisA"),ss=$("#eisS");
  const dir=()=>[Math.cos(rad(+sa.value)),-Math.sin(rad(+sa.value))];
  const draw=()=>{const R=RD[rd],p=stock||R.st,d=dir();
   let g=`<defs><linearGradient id="eIce" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f4fbff"/><stop offset="1" stop-color="#cfe8f5"/></linearGradient><linearGradient id="eWo" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a87442"/><stop offset="1" stop-color="#6e4520"/></linearGradient><radialGradient id="eSt" cx=".35" cy=".3"><stop offset="0" stop-color="#f2f4f6"/><stop offset="1" stop-color="#7d8a95"/></radialGradient></defs>
@@ -409,21 +409,22 @@ function simEis(){
   ln(55,Y0-8,55,Y1+8,"#E0483E",1.5,"5 4")+`<circle cx="${R.d[0]}" cy="${R.d[1]}" r="16" fill="rgba(255,200,61,.35)" stroke="#e0a800" stroke-width="2"/><rect x="${R.d[0]-4}" y="${R.d[1]-4}" width="8" height="8" fill="#c58b4b" stroke="#7a4f22"/>`;
   if($("#eisH").checked){[[R.d[0],2*Y0-R.d[1]],[R.d[0],2*Y1-R.d[1]]].forEach(m=>g+=`<circle cx="${m[0]}" cy="${m[1]}" r="9" fill="none" stroke="#c58b4b" stroke-width="1.5" stroke-dasharray="2 2"/>`)}
   const st=(c,col)=>`<circle cx="${c[0]+1.5}" cy="${c[1]+2}" r="10" fill="rgba(0,0,0,.18)"/><circle cx="${c[0]}" cy="${c[1]}" r="10" fill="url(#eSt)" stroke="${col}" stroke-width="2.5"/><circle cx="${c[0]}" cy="${c[1]}" r="3.5" fill="${col}"/>`;
-  R.o.forEach(o=>g+=st(o,"#E0483E"));
-  if(trail)g+=`<path d="${pstr(trail)}" stroke="rgba(45,111,210,.55)" stroke-width="1.5" fill="none" stroke-dasharray="4 4"/>`;else g+=ln(p[0],p[1],p[0]+d[0]*60,p[1]+d[1]*60,"#2D6FD2",1.5,"3 4");
+  R.o.forEach((o,i)=>{const q=bump&&bump.i===i?[o[0]+bump.v[0]*8,o[1]+bump.v[1]*8]:o;g+=st(q,"#E0483E")});if(bump)g+=`<g transform="translate(${bump.p[0]} ${bump.p[1]})"><path d="M0 -16 L4 -5 L15 -7 L7 1 L12 12 L0 6 L-12 12 L-7 1 L-15 -7 L-4 -5Z" fill="#FFC83D" stroke="#E0483E" stroke-width="1.5"/></g>`;
+  if(trail)g+=`<path d="${pstr(trail)}" stroke="rgba(45,111,210,.55)" stroke-width="1.5" fill="none" stroke-dasharray="4 4"/>`;else{const t1=d[1]<0?(Y0-p[1])/d[1]:d[1]>0?(Y1-p[1])/d[1]:1e9,t2=d[0]>0?(XB-p[0])/d[0]:1e9,tt=Math.min(t1,t2,400);g+=ln(p[0],p[1],p[0]+d[0]*tt,p[1]+d[1]*tt,"#2D6FD2",1.5,"3 4")}
   g+=st(p,"#0097B2");if(okFlag)g+=`<circle cx="${p[0]}" cy="${p[1]}" r="20" fill="none" stroke="#1FA855" stroke-width="3"/>`;
   svgw("#eis","0 0 340 190","Eisbahn von oben mit Bande, Daube im Zielkreis und Eisstöcken",g+`<rect x="4" y="150" width="70" height="0"/>`+`<rect x="248" y="142" width="70" height="15" rx="7" fill="rgba(13,92,107,.85)"/>`+tx(283,153,"Runde "+(rd+1)+" von 2","#fff",9,"middle",true));
   $("#eisW").textContent="Richtung: "+String(sa.value).replace(".",",")+"°  ·  Schwung: "+ss.value};
- const reset=()=>{trail=null;stock=null;okFlag=false;draw()};
+ const reset=()=>{trail=null;stock=null;okFlag=false;bump=null;draw()};
  sa.oninput=()=>{if(!busy)reset()};ss.oninput=()=>{if(!busy)reset()};$("#eisH").onchange=draw;
  $("#eis").onclick=e=>{if(busy)return;const sv=$("#eis svg"),r=sv.getBoundingClientRect(),px=(e.clientX-r.left)*340/r.width,py=(e.clientY-r.top)*190/r.height,w=RD[rd].st;let a=Math.atan2(-(py-w[1]),px-w[0])*180/Math.PI;a=Math.max(-70,Math.min(70,a));sa.value=Math.round(a*2)/2;reset()};
  $("#eisGo").onclick=()=>{if(busy)return;const R=RD[rd];const r=ray(R.st,dir(),walls,R.o.map((c,i)=>({id:"O"+i,c,r:20,stop:true})),4);
-  let pts=r.pts,full=polyLen(pts);const S=+ss.value;let hitO=r.hits.length&&full<=S;const L=Math.min(S,full);pts=polyCut(pts,L);
+  let pts=r.pts,full=polyLen(pts);const S=+ss.value;let hitO=r.hits.length&&full<=S;let oi=hitO?+r.hits[0].slice(1):-1;const L=Math.min(S,full);pts=polyCut(pts,L);
   const end=pts[pts.length-1],cush=pts.length-2,inZ=!hitO&&Math.hypot(end[0]-R.d[0],end[1]-R.d[1])<=16;busy=true;const t0=performance.now(),T=1.6+L/400;
   const step=now=>{if(!$("#eis")){busy=false;return}const u=Math.min(1,(now-t0)/1000/T),e=1-(1-u)*(1-u),p=polyCut(pts,L*e);stock=p[p.length-1];trail=p;draw();
    if(u<1)requestAnimationFrame(step);else{busy=false;
+    if(hitO){const e2=pts[pts.length-1],o=R.o[oi],dd=Math.hypot(o[0]-e2[0],o[1]-e2[1]);bump={i:oi,v:[(o[0]-e2[0])/dd,(o[1]-e2[1])/dd],p:[(o[0]+e2[0])/2,(o[1]+e2[1])/2]};draw()}
     if(inZ&&cush>=1){okFlag=true;draw();$("#eisR").textContent="Perfekt! Der Eisstock liegt neben der Daube.";setTimeout(()=>{if(rd===1){solve(simKey.eis);$("#eisR").textContent="Beide Runden geschafft. Du bist Eisstock-Profi!";return}rd=1;state.eisRd=1;save();miss=0;$("#eisHL").style.display="none";$("#eisH").checked=false;reset();$("#eisR").textContent="Runde 2: neue Aufstellung."},1400)}
-    else{miss++;$("#eisR").textContent=hitO?"Du hast einen anderen Eisstock getroffen.":inZ?"Im Ziel, aber ohne Bande zählt es hier nicht.":cush<1&&S>=full?"":Math.hypot(end[0]-R.d[0],end[1]-R.d[1])<45?"Knapp! Passe den Schwung an.":"Daneben. Stimmt die Richtung? Denk an das Spiegelbild der Daube.";if(miss>=2)$("#eisHL").style.display="block"}}};
+    else{miss++;$("#eisR").textContent=hitO?"Klonk! Zusammenstoß mit einem roten Eisstock. Die Richtung stimmt noch nicht: Ziele auf das Spiegelbild der Daube hinter der Bande, dann kommst du an den roten Stöcken vorbei.":inZ?"Im Ziel, aber ohne Bande zählt es hier nicht.":cush<1&&S>=full?"":Math.hypot(end[0]-R.d[0],end[1]-R.d[1])<45?"Knapp! Passe den Schwung an.":"Daneben. Stimmt die Richtung? Denk an das Spiegelbild der Daube.";if(miss>=1)$("#eisHL").style.display="block"}}};
   requestAnimationFrame(step)};
  reset()}
 
